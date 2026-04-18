@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Pause, RotateCcw, RotateCw, Bookmark, BookmarkCheck, Search, Menu, X, ChevronRight, Volume2, FileText, Globe, Languages, StickyNote, CheckCircle2, XCircle, Clock, TrendingUp, Cpu, Building2, Users, DollarSign, Repeat, Repeat1, ListMusic } from 'lucide-react';
+import { Play, Pause, RotateCcw, RotateCw, Bookmark, BookmarkCheck, Search, Menu, X, ChevronRight, Volume2, FileText, Globe, Languages, StickyNote, CheckCircle2, XCircle, Clock, TrendingUp, Cpu, Building2, Users, DollarSign, Repeat, Repeat1 } from 'lucide-react';
 
 const LissNApp = () => {
   const [currentView, setCurrentView] = useState('home');
@@ -20,10 +20,11 @@ const LissNApp = () => {
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [voices, setVoices] = useState([]);
-  // Repeat mode: 'off' | 'one' | 'all'
   const [repeatMode, setRepeatMode] = useState('off');
+  const [showRepeatMenu, setShowRepeatMenu] = useState(false);
   const utteranceRef = useRef(null);
   const intervalRef = useRef(null);
+  const repeatMenuRef = useRef(null);
 
   const categories = [
     { id: 'all', name: 'All', jp: '全て', icon: Globe },
@@ -154,7 +155,21 @@ const LissNApp = () => {
   const filteredArticles = selectedCategory === 'all' ? articles : articles.filter(a => a.category === selectedCategory);
   const bookmarkedArticles = articles.filter(a => bookmarks.includes(a.id));
 
-  // Load English voices
+  // Close repeat menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (repeatMenuRef.current && !repeatMenuRef.current.contains(e.target)) {
+        setShowRepeatMenu(false);
+      }
+    };
+    document.addEventListener('touchstart', handleClickOutside);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('touchstart', handleClickOutside);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
+
   useEffect(() => {
     const loadVoices = () => {
       const all = window.speechSynthesis.getVoices();
@@ -178,7 +193,6 @@ const LissNApp = () => {
     return match || voices[0];
   };
 
-  // Get next article in the list for "repeat all" mode
   const getNextArticle = (currentArticle) => {
     const currentIndex = articles.findIndex(a => a.id === currentArticle.id);
     if (currentIndex === -1) return articles[0];
@@ -186,31 +200,24 @@ const LissNApp = () => {
     return articles[nextIndex];
   };
 
-  // Handle what happens when speech ends based on repeat mode
   const handleSpeechEnd = () => {
     if (repeatMode === 'one') {
-      // Repeat same article
       setCurrentTime(0);
       setTimeout(() => { playSpeech(); }, 500);
     } else if (repeatMode === 'all') {
-      // Move to next article and play
       const nextArticle = getNextArticle(selectedArticle);
       setSelectedArticle(nextArticle);
       setCurrentTime(0);
       setShowQuiz(false);
       setQuizSubmitted(false);
       setQuizAnswers({});
-      setTimeout(() => {
-        playSpeechForArticle(nextArticle);
-      }, 800);
+      setTimeout(() => { playSpeechForArticle(nextArticle); }, 800);
     } else {
-      // No repeat - just stop
       setIsPlaying(false);
       setCurrentTime(selectedArticle.duration);
     }
   };
 
-  // Play speech for a specific article (used by repeat-all)
   const playSpeechForArticle = (article) => {
     if (!article) return;
     window.speechSynthesis.cancel();
@@ -260,15 +267,6 @@ const LissNApp = () => {
       }
       setIsPlaying(true);
     }
-  };
-
-  // Cycle repeat mode: off -> one -> all -> off
-  const cycleRepeatMode = () => {
-    setRepeatMode(prev => {
-      if (prev === 'off') return 'one';
-      if (prev === 'one') return 'all';
-      return 'off';
-    });
   };
 
   useEffect(() => {
@@ -344,29 +342,6 @@ const LissNApp = () => {
           <p className="text-[15px] leading-[1.9] text-neutral-600 pl-9 border-l-2 border-neutral-200 ml-2">{para.jp}</p>
         )}
       </div>
-    );
-  };
-
-  // Repeat button component
-  const RepeatButton = () => {
-    if (repeatMode === 'off') {
-      return (
-        <button onClick={cycleRepeatMode} className="p-2 hover:bg-neutral-800 rounded-full transition-colors text-neutral-500" title="Repeat: Off">
-          <Repeat size={16} />
-        </button>
-      );
-    }
-    if (repeatMode === 'one') {
-      return (
-        <button onClick={cycleRepeatMode} className="p-2 bg-red-700/30 rounded-full transition-colors text-red-400" title="Repeat: This Article">
-          <Repeat1 size={16} />
-        </button>
-      );
-    }
-    return (
-      <button onClick={cycleRepeatMode} className="p-2 bg-red-700/30 rounded-full transition-colors text-red-400" title="Repeat: All Articles">
-        <Repeat size={16} />
-      </button>
     );
   };
 
@@ -581,7 +556,7 @@ const LissNApp = () => {
             <button onClick={() => setDisplayMode('both')} className={`px-4 py-1.5 text-xs font-medium rounded-full transition-all ${displayMode === 'both' ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:text-neutral-900'}`}>EN + 日本語</button>
           </div>
           <div className="mb-8 bg-blue-50 border-l-4 border-blue-700 px-4 py-3 text-xs text-blue-900">
-            <strong>Tip:</strong> 再生ボタン（▶）を押すと英文を読み上げます。リピートボタン（🔁）をタップすると、1曲リピート → 全曲リピート → オフ の順に切り替わります。青色キーワードをタップすると意味が表示されます。
+            <strong>使い方：</strong> ▶で再生。🔁をタップしてリピートモードを選択（1記事リピート / 全記事リピート / OFF）。速度は0.8x〜1.2xで調整できます。青色キーワードをタップすると意味が表示されます。
           </div>
           <div className="mb-12">{selectedArticle.paragraphs.map((para, idx) => renderParagraph(para, idx))}</div>
           <div className="mb-12 bg-white border border-neutral-200 p-6">
@@ -649,28 +624,64 @@ const LissNApp = () => {
             </div>
           </div>
         )}
+        {/* ============ PLAYER BAR ============ */}
         <div className="fixed bottom-0 left-0 right-0 bg-neutral-900 text-white border-t-2 border-red-700 z-30">
           <div className="h-1 bg-neutral-700 cursor-pointer" onClick={(e) => { const rect = e.currentTarget.getBoundingClientRect(); setCurrentTime(((e.clientX - rect.left) / rect.width) * selectedArticle.duration); }}>
             <div className="h-full bg-red-600 transition-all" style={{ width: `${progress}%` }} />
           </div>
           <div className="max-w-3xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-2 sm:gap-4">
             <div className="flex items-center gap-1">
-              <button onClick={() => { window.speechSynthesis.cancel(); setCurrentTime(0); setIsPlaying(false); }} className="p-1.5 sm:p-2 hover:bg-neutral-800 rounded-full transition-colors" title="Restart"><RotateCcw size={16} /></button>
+              <button onClick={() => { window.speechSynthesis.cancel(); setCurrentTime(0); setIsPlaying(false); }} className="p-1.5 sm:p-2 hover:bg-neutral-800 rounded-full transition-colors" title="最初から"><RotateCcw size={16} /></button>
               <button onClick={togglePlayPause} className="w-10 h-10 sm:w-11 sm:h-11 bg-red-700 hover:bg-red-600 rounded-full flex items-center justify-center transition-colors">
                 {isPlaying ? <Pause size={16} fill="white" /> : <Play size={16} fill="white" className="ml-0.5" />}
               </button>
-              <button onClick={() => { window.speechSynthesis.cancel(); setIsPlaying(false); }} className="p-1.5 sm:p-2 hover:bg-neutral-800 rounded-full transition-colors" title="Stop"><RotateCw size={16} /></button>
-              <RepeatButton />
+              <button onClick={() => { window.speechSynthesis.cancel(); setIsPlaying(false); }} className="p-1.5 sm:p-2 hover:bg-neutral-800 rounded-full transition-colors" title="停止"><RotateCw size={16} /></button>
+              {/* Repeat button with popup menu */}
+              <div className="relative" ref={repeatMenuRef}>
+                <button
+                  onClick={() => setShowRepeatMenu(!showRepeatMenu)}
+                  className={`p-1.5 sm:p-2 rounded-full transition-colors ${repeatMode !== 'off' ? 'bg-red-700/30 text-red-400' : 'hover:bg-neutral-800 text-neutral-500'}`}
+                  title="リピート設定"
+                >
+                  {repeatMode === 'one' ? <Repeat1 size={16} /> : <Repeat size={16} />}
+                </button>
+                {showRepeatMenu && (
+                  <div className="absolute bottom-full left-0 mb-2 bg-neutral-800 border border-neutral-700 rounded-lg shadow-xl overflow-hidden w-48">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 px-3 py-2 border-b border-neutral-700">リピート設定</div>
+                    <button
+                      onClick={() => { setRepeatMode('off'); setShowRepeatMenu(false); }}
+                      className={`w-full text-left px-3 py-2.5 text-sm flex items-center gap-2 transition-colors ${repeatMode === 'off' ? 'bg-red-700/20 text-red-400' : 'text-neutral-300 hover:bg-neutral-700'}`}
+                    >
+                      <X size={14} />
+                      <span>OFF（リピートなし）</span>
+                    </button>
+                    <button
+                      onClick={() => { setRepeatMode('one'); setShowRepeatMenu(false); }}
+                      className={`w-full text-left px-3 py-2.5 text-sm flex items-center gap-2 transition-colors ${repeatMode === 'one' ? 'bg-red-700/20 text-red-400' : 'text-neutral-300 hover:bg-neutral-700'}`}
+                    >
+                      <Repeat1 size={14} />
+                      <span>1記事リピート</span>
+                    </button>
+                    <button
+                      onClick={() => { setRepeatMode('all'); setShowRepeatMenu(false); }}
+                      className={`w-full text-left px-3 py-2.5 text-sm flex items-center gap-2 transition-colors ${repeatMode === 'all' ? 'bg-red-700/20 text-red-400' : 'text-neutral-300 hover:bg-neutral-700'}`}
+                    >
+                      <Repeat size={14} />
+                      <span>全記事リピート</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
             <div className="flex-1 min-w-0">
               <div className="text-[10px] font-mono uppercase tracking-wider opacity-60 truncate">
-                {repeatMode === 'one' ? '🔂 Repeat One' : repeatMode === 'all' ? '🔁 Repeat All' : 'Now Playing'}
+                {repeatMode === 'one' ? '🔂 1記事リピート中' : repeatMode === 'all' ? '🔁 全記事リピート中' : 'Now Playing'}
               </div>
               <div className="text-xs font-medium truncate">{selectedArticle.title}</div>
             </div>
             <div className="text-[11px] font-mono opacity-70 tabular-nums hidden sm:block">{formatTime(currentTime)} / {formatTime(selectedArticle.duration)}</div>
             <div className="flex items-center gap-0.5 bg-neutral-800 rounded-full p-0.5">
-              {[0.7, 1.0, 1.2, 1.5, 2.0].map(rate => (
+              {[0.8, 0.9, 1.0, 1.1, 1.2].map(rate => (
                 <button key={rate} onClick={() => setPlaybackRate(rate)} className={`px-1.5 sm:px-2 py-1 text-[9px] sm:text-[10px] font-mono font-bold rounded-full transition-colors ${playbackRate === rate ? 'bg-red-700 text-white' : 'text-neutral-300 hover:text-white'}`}>{rate}x</button>
               ))}
             </div>
